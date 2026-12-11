@@ -4,7 +4,7 @@ RSpec.describe Guesty::ApiError do
   let(:status) { 422 }
   let(:body) { { error: { message: 'Request rejected' } } }
 
-  it { is_expected.to have_attributes(status: 422, message: 'Request rejected', retryable_non_delivery?: false, permanent_rejection?: true) }
+  it { is_expected.to have_attributes(status: 422, message: 'Request rejected', retryable_non_delivery?: false, permanent_rejection?: true, reservation_not_ready?: false) }
 
   context 'when Guesty tunnels the error status through an HTTP 200' do
     let(:status) { 200 }
@@ -39,6 +39,20 @@ RSpec.describe Guesty::ApiError do
     let(:body) { { error: { code: 'HTTP_UPSTREAM_REQUEST_ERROR', message: 'Request failed with status code 502', data: {} } } }
 
     it { is_expected.to have_attributes(status: 502, permanent_rejection?: false) }
+  end
+
+  context 'when Guesty reports the reservation is not ready for payment yet' do
+    let(:status) { 404 }
+    let(:body) { { error: { code: 'NOT_FOUND', message: 'Reservation not found' } } }
+
+    it { is_expected.to have_attributes(reservation_not_ready?: true) }
+  end
+
+  context 'when Guesty returns PAYMENT_RESERVATION_NOT_READY' do
+    let(:status) { 400 }
+    let(:body) { { error: { code: 'PAYMENT_RESERVATION_NOT_READY', message: 'Wait and retry' } } }
+
+    it { is_expected.to have_attributes(reservation_not_ready?: true) }
   end
 
   context 'when the error carries data' do

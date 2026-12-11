@@ -45,7 +45,7 @@ module Guesty
 
         # Index-aligned with #normalize_attachments, so a missing attachmentUrl keeps its slot.
         def normalize_attachment_keys(attachments)
-          attachments.map { |attachment| attachment[:attachmentUrl].to_s }
+          attachments.map { |attachment| Conversations.normalize_attachment_url(attachment[:attachmentUrl].to_s) }
         end
 
         def attachment_media_type(type)

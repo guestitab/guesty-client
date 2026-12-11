@@ -65,6 +65,7 @@ module Guesty
     def retryable_non_delivery?: () -> bool
     def permanent_rejection?: () -> bool
     def transient?: () -> bool
+    def reservation_not_ready?: () -> bool
   end
 
   class Config
@@ -285,6 +286,7 @@ module Guesty
     CHANNELS: ::Hash[::String, ::String]
 
     def self.channel: (::String module_type) -> ::String
+    def self.normalize_attachment_url: (::String url) -> ::String
     def self.summary: (untyped conversation) -> ::Hash[::Symbol, untyped]
 
     class Index

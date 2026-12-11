@@ -109,6 +109,8 @@ RSpec.describe Guesty::Conversations::Posts::Index do
           { _id: 'post_note', sentBy: 'guest', body: 'Internal note', module: { type: 'note' }, createdAt: written_at },
           { _id: 'post_alteration', sentBy: 'log', body: 'Alteration request received', module: { type: 'log', reservationId: 'reservation-1' }, createdAt: written_at },
           { _id: 'post_undated', sentBy: 'guest', body: 'Guesty forgot to date this one' },
+          { _id: 'post_http_attachment', sentBy: 'guest', body: '', createdAt: written_at,
+            attachments: [{ type: 'jpeg', attachmentUrl: 'http://guesty.s3.amazonaws.com/abc_photo.jpeg' }] },
           { _id: 'post_kept', sentBy: 'guest', body: 'Still here', createdAt: written_at }
         ]
       end
@@ -132,6 +134,8 @@ RSpec.describe Guesty::Conversations::Posts::Index do
             provider_post(provider_message_id: 'post_auto', sender_kind: 'system', body: 'Your check-in details', provider_occurred_at: Time.zone.iso8601(written_at)),
             provider_post(provider_message_id: 'post_alteration', sender_kind: 'system', body: 'Alteration request received',
                           provider_reservation_id: 'reservation-1', provider_occurred_at: Time.zone.iso8601(written_at)),
+            provider_post(provider_message_id: 'post_http_attachment', sender_kind: 'guest', body: '', provider_occurred_at: Time.zone.iso8601(written_at),
+                          attachments: ['image/jpeg'], attachment_keys: ['https://guesty.s3.amazonaws.com/abc_photo.jpeg']),
             provider_post(provider_message_id: 'post_kept', sender_kind: 'guest', body: 'Still here', provider_occurred_at: Time.zone.iso8601(written_at))
           ],
           cursor_after: nil,

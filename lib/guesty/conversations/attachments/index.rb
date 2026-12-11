@@ -14,7 +14,7 @@ module Guesty
           argument! keys: :invalid unless keys.all?(&:present?)
 
           links, storage_keys = keys.uniq.partition { |key| key.start_with?('http://', 'https://') }
-          urls = links.index_with(&:itself)
+          urls = links.index_with { |link| Conversations.normalize_attachment_url(link) }
 
           storage_keys.each_slice(BATCH_SIZE) do |batch|
             urls.merge!(normalize_response(batch, request(:get, 'communication/conversations/get-attachments', { keys: batch })))
@@ -30,7 +30,7 @@ module Guesty
           links = body[:data] if body.is_a?(Hash)
           error! INVALID_RESPONSE unless links.is_a?(Array) && links.size == batch.size && links.all? { |link| link.is_a?(String) && link.present? }
 
-          batch.zip(links).to_h
+          batch.zip(links.map { |link| Conversations.normalize_attachment_url(link) }).to_h
         end
       end
     end

@@ -10,6 +10,10 @@ module Guesty
 
     RETRYABLE_NON_DELIVERY_STATUSES = [401, 403, 429].freeze #: ::Array[::Integer]
     PERMANENT_REJECTION_STATUSES = [400, 404, 405, 409, 410, 415, 422].freeze #: ::Array[::Integer]
+    RESERVATION_NOT_READY_PATTERN = Regexp.union(
+      'Reservation not found',
+      'PAYMENT_RESERVATION_NOT_READY'
+    ) #: ::Regexp
     UPSTREAM_STATUS = /\ARequest failed with status code (\d{3})\z/ #: ::Regexp
     ERROR_PATHS = [%i[error data], %i[error message], [:message], [:data], [:error], [:code]].freeze #: ::Array[::Array[::Symbol]]
 
@@ -50,6 +54,11 @@ module Guesty
     # @rbs () -> bool
     def transient?
       retryable_non_delivery? || guesty_glitch? || status == 408 || status >= 500
+    end
+
+    # @rbs () -> bool
+    def reservation_not_ready?
+      RESERVATION_NOT_READY_PATTERN.match?(@raw_body.to_s)
     end
 
     private

@@ -16,9 +16,29 @@ RSpec.describe Guesty::Conversations::Attachments::Index do
     }
 
     context 'with a link as the key', vcr: false do
-      let(:keys) { ['https://cdn.guesty.com/attachments/kitchen-1.png'] }
+      let(:keys) { ['https://cdn.guesty.com/attachments/kitchen-1.png', 'http://guesty.s3.amazonaws.com/inline/photo.jpg'] }
 
-      it_behaves_like 'successful call', value: { 'https://cdn.guesty.com/attachments/kitchen-1.png' => 'https://cdn.guesty.com/attachments/kitchen-1.png' }
+      it_behaves_like 'successful call', value: {
+        'https://cdn.guesty.com/attachments/kitchen-1.png' => 'https://cdn.guesty.com/attachments/kitchen-1.png',
+        'http://guesty.s3.amazonaws.com/inline/photo.jpg' => 'https://guesty.s3.amazonaws.com/inline/photo.jpg'
+      }
+    end
+
+    context 'when Guesty returns an insecure S3 signed URL', vcr: false do
+      let(:keys) { [jpeg_key] }
+      let(:endpoint) { 'https://open-api.guesty.com/v1/communication/conversations/get-attachments' }
+
+      before do
+        stub_request(:get, endpoint).with(query: hash_including({})).to_return(
+          status: 200,
+          body: { status: 200, data: ["http://guesty.s3.amazonaws.com/#{jpeg_key}?Signature=abc"] }.to_json,
+          headers: { 'Content-Type' => 'application/json' }
+        )
+      end
+
+      it_behaves_like 'successful call', value: -> {
+        { jpeg_key => "https://guesty.s3.amazonaws.com/#{jpeg_key}?Signature=abc" }
+      }
     end
 
     context 'with more storage keys than BATCH_SIZE', vcr: false do
