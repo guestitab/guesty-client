@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-11
+
+### Added
+
+- `Guesty::ApiError#reservation_not_ready?` classifies Guesty's reservation propagation errors (`Reservation not found`, `PAYMENT_RESERVATION_NOT_READY`) at the gem boundary.
+- `Guesty::Conversations.normalize_attachment_url` (used by `Conversations::Posts::Index` and `Conversations::Attachments::Index`) upgrades insecure `http://guesty.s3.amazonaws.com/...` attachment URLs to `https://`.
+
 ## [0.2.3] - 2026-11-22
 
 ### Fixed
