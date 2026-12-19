@@ -66,6 +66,7 @@ module Guesty
     def permanent_rejection?: () -> bool
     def transient?: () -> bool
     def reservation_not_ready?: () -> bool
+    def transient_quote_error?: () -> bool
   end
 
   class Config
@@ -393,6 +394,13 @@ module Guesty
         BLOCK_TYPE_MAPPING: ::Hash[::Symbol, ::Symbol]
 
         def call: (home_id: ::String, start_date: ::Date, end_date: ::Date) -> ::Dry::Monads::Result[::Hash[::Symbol, untyped]]
+        alias call! call
+      end
+
+      class Update
+        STATUSES: ::Array[::String]
+
+        def call: (home_id: ::String, start_date: ::Date, end_date: ::Date, status: ::String, ?note: ::String?) -> ::Dry::Monads::Result[untyped]
         alias call! call
       end
     end

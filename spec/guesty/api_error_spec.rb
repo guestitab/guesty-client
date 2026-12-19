@@ -4,7 +4,30 @@ RSpec.describe Guesty::ApiError do
   let(:status) { 422 }
   let(:body) { { error: { message: 'Request rejected' } } }
 
-  it { is_expected.to have_attributes(status: 422, message: 'Request rejected', retryable_non_delivery?: false, permanent_rejection?: true, reservation_not_ready?: false) }
+  it do
+    expect(error).to have_attributes(
+      status: 422,
+      message: 'Request rejected',
+      retryable_non_delivery?: false,
+      permanent_rejection?: true,
+      reservation_not_ready?: false,
+      transient_quote_error?: false
+    )
+  end
+
+  context 'when Guesty reports no valid quotes for an inquiry' do
+    let(:status) { 400 }
+    let(:body) { { error: { message: 'No valid quotes returned for this inquiry' } } }
+
+    it { is_expected.to have_attributes(transient_quote_error?: true) }
+  end
+
+  context 'when Guesty reports a missing FIN quote in calculateMoney' do
+    let(:status) { 500 }
+    let(:body) { { error: { message: '[calculateMoney] Did not find suitable FIN quote' } } }
+
+    it { is_expected.to have_attributes(transient_quote_error?: true) }
+  end
 
   context 'when Guesty tunnels the error status through an HTTP 200' do
     let(:status) { 200 }

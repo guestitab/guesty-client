@@ -14,6 +14,10 @@ module Guesty
       'Reservation not found',
       'PAYMENT_RESERVATION_NOT_READY'
     ) #: ::Regexp
+    TRANSIENT_QUOTE_ERROR_PATTERN = Regexp.union(
+      'No valid quotes returned for this inquiry',
+      '[calculateMoney] Did not find suitable FIN quote'
+    ) #: ::Regexp
     UPSTREAM_STATUS = /\ARequest failed with status code (\d{3})\z/ #: ::Regexp
     ERROR_PATHS = [%i[error data], %i[error message], [:message], [:data], [:error], [:code]].freeze #: ::Array[::Array[::Symbol]]
 
@@ -59,6 +63,11 @@ module Guesty
     # @rbs () -> bool
     def reservation_not_ready?
       RESERVATION_NOT_READY_PATTERN.match?(@raw_body.to_s)
+    end
+
+    # @rbs () -> bool
+    def transient_quote_error?
+      TRANSIENT_QUOTE_ERROR_PATTERN.match?(message)
     end
 
     private
