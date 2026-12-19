@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-19
+
+### Added
+
+- `Guesty::ApiError#transient_quote_error?` classifies Guesty's transient quote errors (`No valid quotes returned for this inquiry`, `[calculateMoney] Did not find suitable FIN quote`) at the gem boundary.
+- `Guesty::Homes::Calendars::Update` updates a listing's calendar availability via `PUT /availability-pricing/api/calendar/listings/{home_id}` (`available` or `unavailable`, with an optional `note:`).
+
 ## [0.2.4] - 2026-12-11
 
 ### Added
@@ -123,7 +130,9 @@ that integration's provider specs, ported with their recorded VCR cassettes.
   - Webhooks: `Index`, `Create`, `Update`, `Sync`, `Signatures::Verify` for Svix signatures.
   - Views: `Create`, `Update`.
 
-[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.3...staging
+[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.5...staging
+[0.2.5]: https://github.com/guestitab/guesty-client/compare/v0.2.4...v0.2.5
+[0.2.4]: https://github.com/guestitab/guesty-client/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/guestitab/guesty-client/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/guestitab/guesty-client/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/guestitab/guesty-client/compare/v0.2.0...v0.2.1
