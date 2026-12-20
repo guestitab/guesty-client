@@ -23,7 +23,9 @@ module Guesty
           return payload if tags_to_add.blank? && tags_to_remove.blank?
 
           current_profile = Show.new.call!(guest_id:, fields: ['tags']).value!
-          payload.merge(tags: (current_profile[:tags] | tags_to_add) - tags_to_remove)
+          current_tags = current_profile[:tags] || []
+
+          payload.merge(tags: (current_tags | tags_to_add) - tags_to_remove)
         end
       end
     end
