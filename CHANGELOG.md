@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-20
+
+### Fixed
+
+- `Guesty::Guests::Profiles::Update#prepare_tags` defaults `current_profile[:tags]` to `[]` when Guesty omits `tags` on a guest profile, avoiding `NoMethodError: undefined method '-' for true` (`NilClass#|`).
+
 ## [0.2.5] - 2026-12-19
 
 ### Added
@@ -130,7 +136,8 @@ that integration's provider specs, ported with their recorded VCR cassettes.
   - Webhooks: `Index`, `Create`, `Update`, `Sync`, `Signatures::Verify` for Svix signatures.
   - Views: `Create`, `Update`.
 
-[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.5...staging
+[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.6...staging
+[0.2.6]: https://github.com/guestitab/guesty-client/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/guestitab/guesty-client/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/guestitab/guesty-client/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/guestitab/guesty-client/compare/v0.2.2...v0.2.3
