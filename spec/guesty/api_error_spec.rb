@@ -19,7 +19,7 @@ RSpec.describe Guesty::ApiError do
     let(:status) { 400 }
     let(:body) { { error: { message: 'No valid quotes returned for this inquiry' } } }
 
-    it { is_expected.to have_attributes(transient_quote_error?: true) }
+    it { is_expected.to have_attributes(transient_quote_error?: true, permanent_rejection?: true) }
   end
 
   context 'when Guesty reports a missing FIN quote in calculateMoney' do
@@ -34,6 +34,13 @@ RSpec.describe Guesty::ApiError do
     let(:body) { { status: '429', error: { message: 'Rate limit exceeded' } } }
 
     it { is_expected.to have_attributes(status: 429, retryable_non_delivery?: true, permanent_rejection?: false) }
+  end
+
+  context 'when Guesty answers a 400 glitch' do
+    let(:status) { 400 }
+    let(:body) { { error: { message: 'Write conflict during plan execution' } } }
+
+    it { is_expected.to have_attributes(guesty_glitch?: true, transient?: true, retryable_non_delivery?: false, permanent_rejection?: false) }
   end
 
   context 'when Guesty answers a 403 glitch' do
@@ -68,14 +75,14 @@ RSpec.describe Guesty::ApiError do
     let(:status) { 404 }
     let(:body) { { error: { code: 'NOT_FOUND', message: 'Reservation not found' } } }
 
-    it { is_expected.to have_attributes(reservation_not_ready?: true) }
+    it { is_expected.to have_attributes(reservation_not_ready?: true, permanent_rejection?: false) }
   end
 
   context 'when Guesty returns PAYMENT_RESERVATION_NOT_READY' do
     let(:status) { 400 }
     let(:body) { { error: { code: 'PAYMENT_RESERVATION_NOT_READY', message: 'Wait and retry' } } }
 
-    it { is_expected.to have_attributes(reservation_not_ready?: true) }
+    it { is_expected.to have_attributes(reservation_not_ready?: true, permanent_rejection?: false) }
   end
 
   context 'when the error carries data' do

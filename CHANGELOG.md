@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `Guesty::ApiError#permanent_rejection?` returns `false` for known transient Guesty glitches (`guesty_glitch?`) and propagation responses (`reservation_not_ready?`) that arrive with 4xx statuses, so `Guesty.unapplied?` and `Guesty.delivery_unknown?` treat them as unknown/retryable instead of permanent rejections.
+
 ## [0.2.6] - 2026-12-20
 
 ### Fixed
