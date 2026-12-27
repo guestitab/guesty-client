@@ -52,7 +52,7 @@ module Guesty
 
     # @rbs () -> bool
     def permanent_rejection?
-      PERMANENT_REJECTION_STATUSES.include?(status)
+      PERMANENT_REJECTION_STATUSES.include?(status) && !guesty_glitch? && !reservation_not_ready?
     end
 
     # @rbs () -> bool

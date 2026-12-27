@@ -131,10 +131,12 @@ RSpec.describe Guesty do
   end
 
   describe '.unapplied?' do
-    it 'holds for failures that prove the write never took and leaves open whether a server error, a timeout or a lost connection landed' do
+    it 'holds for failures that prove the write never took and leaves open whether a server error, a glitch, a timeout or a lost connection landed' do
       expect(described_class.unapplied?(api_error(400))).to be(true)
       expect(described_class.unapplied?(api_error(429))).to be(true)
       expect(described_class.unapplied?(Guesty::ThrottledError.new(key: :guesty_limit, threshold: 120, interval: 60, retry_after: 30))).to be(true)
+      expect(described_class.unapplied?(api_error(400, message: 'Write conflict during plan execution'))).to be(false)
+      expect(described_class.unapplied?(api_error(404, message: 'Reservation not found'))).to be(false)
       expect(described_class.unapplied?(api_error(500))).to be(false)
       expect(described_class.unapplied?(Faraday::TimeoutError.new)).to be(false)
       expect(described_class.unapplied?(Faraday::ConnectionFailed.new)).to be(false)
@@ -171,8 +173,9 @@ RSpec.describe Guesty do
   end
 
   describe '.delivery_unknown?' do
-    it 'holds for a server error or a timeout and not for a rejection or a failure before the request' do
+    it 'holds for a server error, a glitch or a timeout and not for a rejection or a failure before the request' do
       expect(described_class.delivery_unknown?(api_error(500))).to be(true)
+      expect(described_class.delivery_unknown?(api_error(400, message: 'Write conflict during plan execution'))).to be(true)
       expect(described_class.delivery_unknown?(Faraday::TimeoutError.new)).to be(true)
       expect(described_class.delivery_unknown?(api_error(400))).to be(false)
       expect(described_class.delivery_unknown?(Guesty::ArgumentError.new('Home is not synced with Guesty'))).to be(false)
