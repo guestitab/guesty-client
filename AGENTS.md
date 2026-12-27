@@ -2,8 +2,8 @@
 
 `guesty-client` (module `Guesty`, `require 'guesty'`) is a host-agnostic Ruby client for the Guesty Open API,
 extracted from the Guestit core app and published on RubyGems. It has no Rails dependency; the host injects
-credentials, a token store, a rate limiter and a slot picker via `Guesty.configure`. README is the public guide and
-holds the release steps.
+credentials via `Guesty.configure` and can replace the in-memory token store, rate limiter and first-slot picker.
+The [README](README.md) is the public guide and holds the release steps.
 
 ## Structure
 
@@ -11,7 +11,8 @@ holds the release steps.
   handling (`with_priority`, `current_slot`, `pick_slot`), response and error classification (`successful_response?`,
   `retryable_read?`, `unapplied?`, `delivery_unknown?`). `lib/guesty/rate_limiter_middleware.rb` is Faraday
   middleware; the throttling policy lives in the injected `Guesty.config.rate_limiter` (`Guesty::MemoryRateLimiter`
-  by default). `lib/guesty/operation.rb` is the monadic base (`#call` returns a Result, `#call!` unwraps/raises).
+  by default). `lib/guesty/operation.rb` is the monadic base (`#call` returns a Result, `#call!` raises on
+  failure and `#call!.value!` extracts the success value).
 - One operation per file in `lib/guesty/<resource>/<action>.rb`, namespaced `Guesty::<Resource>::<Action>`. The
   public API is declared in `sig/guesty.rbs`.
 
@@ -45,8 +46,8 @@ holds the release steps.
 ## Testing
 
 - Stack: RSpec + VCR + WebMock. Specs run offline against recorded cassettes in `spec/fixtures/cassettes`.
-- Configure `Guesty` in the `spec_helper` `before` hook with the cassette-matching test credentials
-  (`[GUESTY_DEFAULT_0_CLIENT_ID]` etc.) and a memory token store holding a live token.
+- [spec_helper](spec/spec_helper.rb) seeds each slot with a valid fake token before every example. For login
+  failure cases, use an empty store so another slot cannot silently supply a fallback token.
 - Mirror the source tree: `spec/guesty/<resource>/<action>_spec.rb`.
 
 ## Commits and pull requests

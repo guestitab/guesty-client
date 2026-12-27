@@ -10,25 +10,25 @@ app maps the results onto its own models.
 
 ## Calls and tokens
 
-- Credentials come in priority lanes, one or more client ids each. A user-triggered write runs inside
-  `Guesty.with_priority(:high)` (its own token slots and rate limits); the default lane serves bulk reads. A
-  non-idempotent `POST` passes `retries: 0`.
+- The host configures priority lanes with one or more client IDs each. `Guesty.with_priority(:high)` requires
+  a configured `:high` lane; the gem never selects it automatically. All lanes must belong to the same account:
+  a failed mint can borrow another lane's token.
+- Pass `retries: 0` on a non-idempotent `POST`. Faraday excludes POST from transport retries, but
+  [Guesty.do_request](../../../lib/guesty/client.rb) independently retries recognized Guesty glitches.
 - After a failed write, `Guesty.unapplied?(error)` means it did not land and the host can undo its local claim.
   `Guesty.delivery_unknown?(error)` means it may have landed: the host records that and reconciles.
 - A write Guesty rejects can still re-render the money and fire `reservation.updated`, so a host loop retrying a
   rejected write becomes a webhook storm. The host stops retrying on `ApiError#permanent_rejection?`.
 - Guesty mints 5 access tokens per client id per UTC day and answers 429 to everything after, until 00:00 UTC
   (`ratelimit-remaining`, `ratelimit-reset`). A 502 from `oauth2/token` still counts, so a mint is never retried on
-  one. A made-up client id costs nothing: 400 means the endpoint works, 502 means it is down.
+  one.
   `AccessTokens::Upsert` mints at most once per slot every 10 minutes (`ThrottledError` in between), starting 30
   minutes before expiry; while a slot's mint fails it runs on its stored token or on another slot's valid one, never
   saved under the failing slot.
-- Real credentials reach the live account: a call reads and writes real bookings and threads. Probes are GETs. To
-  probe without touching the token store, send the form `Upsert` sends to `Upsert::OAUTH_ENDPOINT` through
-  `Guesty.connection(url:, skip_auth: true)` with `token_slots(:default).first`, keep the token in memory, and send
-  GETs on `Guesty.connection(skip_auth: true)` with your own `Authorization` header.
-- For an endpoint the docs do not describe, take the response shape from one live GET before writing the normalizer
-  or recording a cassette.
+- Start with the operation specs and cassettes for response shapes. Get approval before live reads, token
+  requests, writes or recording: even a GET can trigger a mint. For an authorized probe, reuse an existing
+  valid token and limit the read to the relevant resource. Keep credentials, tokens and guest data out of
+  output and recordings.
 - API docs read as Markdown at `<doc url>.md`; the index is `https://open-api-docs.guesty.com/llms.txt`. Help
   centre articles answer 403 as HTML; read `https://help.guesty.com/api/v2/help_center/en-gb/articles/<id>.json`.
 - Webhooks are Svix-signed: `Webhooks::Signatures::Verify` checks a delivery against the account's signing secret
