@@ -1,7 +1,8 @@
 module Guesty
   module Payments
-    # Guesty answers 503 PAYMENT_RESERVATION_NOT_READY right after the
-    # reservation is created; the ApiError is transient, so retry later.
+    # A new reservation can return 503 PAYMENT_RESERVATION_NOT_READY. A transient
+    # error alone does not rule out delivery; check for paymentCreated: false
+    # or reconcile the payment before retrying.
     class Record
       include Guesty::Operation
 

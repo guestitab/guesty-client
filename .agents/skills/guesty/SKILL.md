@@ -1,6 +1,6 @@
 ---
 name: guesty
-description: "Guesty API behaviour: tokens, priority lanes, reservations, conversations, webhooks, reviews. Load before changing an endpoint, token handling or webhook verification, and before a live Guesty call or a cassette."
+description: "Guesty API behaviour: tokens, priority lanes, reservations, conversations, webhooks, reviews. Load before changing an endpoint, retries, token handling or webhooks, making a live Guesty call or recording a cassette."
 ---
 
 # Guesty
@@ -11,10 +11,13 @@ app maps the results onto its own models.
 ## Calls and tokens
 
 - Credentials come in priority lanes, one or more client ids each. A user-triggered write runs inside
-  `Guesty.with_priority(:high)` (its own token slots and rate limits); the default lane serves bulk reads. A
-  non-idempotent `POST` passes `retries: 0`.
-- After a failed write, `Guesty.unapplied?(error)` means it did not land and the host can undo its local claim.
-  `Guesty.delivery_unknown?(error)` means it may have landed: the host records that and reconciles.
+  `Guesty.with_priority(:high)` (its own token slots and rate limits); the default lane serves bulk reads.
+- Faraday retries 429 and transport failures on idempotent methods and PATCH, not POST. Separately,
+  `Guesty.do_request` retries known `ApiError#guesty_glitch?` responses even on POST. Pass `retries: 0` on a
+  non-idempotent POST to disable those repeats; this option does not change Faraday's retry policy.
+- `Guesty.unapplied?(error)` classifies a write as not applied. A local throttle blocks only that attempt:
+  account for any earlier attempts or completed steps before undoing a local claim. On
+  `Guesty.delivery_unknown?(error)`, record the uncertainty and reconcile before resending.
 - A write Guesty rejects can still re-render the money and fire `reservation.updated`, so a host loop retrying a
   rejected write becomes a webhook storm. The host stops retrying on `ApiError#permanent_rejection?`.
 - Guesty mints 5 access tokens per client id per UTC day and answers 429 to everything after, until 00:00 UTC
@@ -23,12 +26,12 @@ app maps the results onto its own models.
   `AccessTokens::Upsert` mints at most once per slot every 10 minutes (`ThrottledError` in between), starting 30
   minutes before expiry; while a slot's mint fails it runs on its stored token or on another slot's valid one, never
   saved under the failing slot.
-- Real credentials reach the live account: a call reads and writes real bookings and threads. Probes are GETs. To
+- Real credentials reach real bookings and threads. Get approval before live calls or recording. Probes are GETs. To
   probe without touching the token store, send the form `Upsert` sends to `Upsert::OAUTH_ENDPOINT` through
   `Guesty.connection(url:, skip_auth: true)` with `token_slots(:default).first`, keep the token in memory, and send
   GETs on `Guesty.connection(skip_auth: true)` with your own `Authorization` header.
-- For an endpoint the docs do not describe, take the response shape from one live GET before writing the normalizer
-  or recording a cassette.
+- For an undocumented response shape, check existing cassettes first. If needed, use an approved GET to check
+  the read response; it does not establish a write's response or effects.
 - API docs read as Markdown at `<doc url>.md`; the index is `https://open-api-docs.guesty.com/llms.txt`. Help
   centre articles answer 403 as HTML; read `https://help.guesty.com/api/v2/help_center/en-gb/articles/<id>.json`.
 - Webhooks are Svix-signed: `Webhooks::Signatures::Verify` checks a delivery against the account's signing secret
@@ -45,8 +48,9 @@ app maps the results onto its own models.
   segments and channelMetadata, guest only by `bookerId`, no money: payout and payments come from `Payments::Index`).
   Writes are one endpoint per operation: `Status::Update`, `Status::Cancel`, `Dates::Update`, `Guests::Update`,
   `ConfirmationCode::Update`, `Source::Update`, `BookingDate::Update`, `Relocate`, `CustomFields::Update`. Payments:
-  `Payments::Index` (`GET /payments`) and `Payments::Record` (`POST /payments/record`; 503
-  PAYMENT_RESERVATION_NOT_READY right after creation is transient). `AccommodationFare::Update` reads the fare from
+  `Payments::Index` (`GET /payments`) and `Payments::Record` (`POST /payments/record`). A 503
+  `PAYMENT_RESERVATION_NOT_READY` is transient but not classified as `unapplied?`; confirm no payment was
+  created before retrying. `AccommodationFare::Update` reads the fare from
   `GuestFolio::InvoiceItems::Index` and posts `price-adjustments/manual-total-amount`.
 - Status changes go through `Status::Update` or `Status::Cancel` (`canceledBy` GUEST, OWNER or TEAM_MEMBER); a
   canceled reservation refuses a full update with 400.

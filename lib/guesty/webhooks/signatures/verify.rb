@@ -32,7 +32,7 @@ module Guesty
 
         private
 
-        # Refuses replays of a captured delivery.
+        # Limits the replay window. The host must deduplicate svix-id within it.
         # @rbs (untyped header) -> void
         def verify_timestamp!(header)
           timestamp = Integer(header, exception: false)
