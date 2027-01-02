@@ -2,8 +2,8 @@
 
 `guesty-client` (module `Guesty`, `require 'guesty'`) is a host-agnostic Ruby client for the Guesty Open API,
 extracted from the Guestit core app and published on RubyGems. It has no Rails dependency; the host injects
-credentials, a token store, a rate limiter and a slot picker via `Guesty.configure`. README is the public guide and
-holds the release steps.
+credentials via `Guesty.configure` and can replace the in-memory token store, rate limiter and first-slot picker.
+The [README](README.md) is the public guide and holds the release steps.
 
 ## Structure
 
@@ -46,7 +46,8 @@ holds the release steps.
 ## Testing
 
 - Stack: RSpec + VCR + WebMock. Specs run offline against recorded cassettes in `spec/fixtures/cassettes`.
-- `spec_helper` configures fake credentials and seeds unexpired test tokens in memory for the default lane.
+- [spec_helper](spec/spec_helper.rb) seeds fake credentials and unexpired test tokens for the default lane.
+  For login failures, use an empty store so another slot cannot supply a fallback token.
   `[GUESTY_DEFAULT_0_CLIENT_ID]` and similar strings are cassette placeholders. The VCR filters only match
   test client IDs and secrets; scrub live credentials, tokens, guest names and contact details before committing.
 - Mirror the source tree: `spec/guesty/<resource>/<action>_spec.rb`.

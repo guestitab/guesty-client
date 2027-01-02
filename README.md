@@ -2,8 +2,8 @@
 
 A Ruby client for the [Guesty Open API](https://open-api-docs.guesty.com/). Each endpoint is one operation class that
 returns a [dry-monads](https://dry-rb.org/gems/dry-monads/) `Result`. The gem handles OAuth tokens, rate limits,
-retries and webhook signatures. It does not depend on Rails, only on ActiveSupport and Faraday. Your app supplies the
-credentials, the token storage and the rate limiter.
+retries and webhook signatures without requiring Rails. Your app supplies credentials and maps Guesty responses
+to its own models. Token storage and rate limiting default to in-memory implementations.
 
 [Guestit](https://guestit.se) built it and runs it in production.
 
@@ -16,23 +16,20 @@ Requires Ruby 4.0 or later.
 gem 'guesty-client'
 ```
 
-Bundler loads it for you. Outside Bundler, `require 'guesty'`.
+Run `bundle install`. If your app does not use `Bundler.require`, load the client with `require 'guesty'`.
 
 ## Configuration
+
+Configure the client at boot. One credential pair is enough for API calls. Add a separate lane only if you
+use [priorities](#priority-lanes-and-slots), and set the signing secret only for [webhooks](#webhooks).
 
 ```ruby
 Guesty.configure do |config|
   config.credentials = {
     default: [
       { client_id: ENV.fetch('GUESTY_CLIENT_ID'), secret: ENV.fetch('GUESTY_CLIENT_SECRET') }
-    ],
-    high: [
-      { client_id: ENV.fetch('GUESTY_HIGH_CLIENT_ID'), secret: ENV.fetch('GUESTY_HIGH_CLIENT_SECRET') }
-    ],
-    webhook_key: ENV.fetch('GUESTY_WEBHOOK_KEY')
+    ]
   }
-  config.token_store = MyTokenStore.new
-  config.rate_limiter = MyRateLimiter.new
 end
 ```
 
@@ -47,67 +44,83 @@ end
 
 ### Access tokens
 
-Guesty mints 5 access tokens per client id per 24 hours and answers 429 to every request after that. The default
-memory store loses its tokens when the process exits, so it suits a console or a single long-running process. Once
-you run more than one process, or restart often, inject a shared store that keeps each token until it expires:
+Guesty allows five token requests per client ID per UTC day. Even a 502 counts; exhausting the quota can
+block API calls until midnight UTC. The gem starts refreshing 30 minutes before expiry and limits token
+requests to one per slot every 10 minutes. If a refresh fails, it can reuse a still-valid token or borrow one
+from another slot, even in another lane. Use credentials for the **same account** across lanes.
 
-```ruby
-class MyTokenStore
-  # Returns an object that responds to #access_token, or nil when no live token is stored.
-  def read(slot_key); end
+The default store loses tokens on restart. For multiple processes or frequent restarts, share both the store
+and the limiter. Set `config.token_store` to an object matching [MemoryTokenStore](lib/guesty/memory_token_store.rb):
 
-  # Persists the token and returns an object that responds to #access_token.
-  def save(slot_key:, access_token:, expires_at:); end
-end
-```
+- `read(slot_key)` returns an unexpired token or `nil`.
+- `save(slot_key:, access_token:, expires_at:)` persists and returns the token.
+
+Both methods must return token objects exposing `access_token` **and** `expires_at` when a token is available.
+Keep tokens until expiry, including during the refresh window.
 
 ### Rate limits
 
 Every request passes three windows per credential slot: 10 a second, 120 a minute and 5,000 an hour. The limiter
 raises `Guesty::ThrottledError` when a window is full, and the request is never sent. The memory limiter counts per
-process. With several processes, inject one backed by Redis or your cache:
-
-```ruby
-class MyRateLimiter
-  # Raises Guesty::ThrottledError.new(key:, threshold:, interval:, retry_after:) once
-  # more than threshold calls arrive for key within interval.
-  def throttle!(key:, threshold:, interval:); end
-end
-```
+process. For a shared limiter, set `config.rate_limiter` to an object implementing
+`throttle!(key:, threshold:, interval:)`. Count by key and raise
+`Guesty::ThrottledError.new(key:, threshold:, interval:, retry_after:)` when the threshold is exceeded.
+The same interface limits token requests. See [MemoryRateLimiter](lib/guesty/memory_rate_limiter.rb).
 
 ### Priority lanes and slots
 
-Each key in `credentials` other than `webhook_key` is a lane. Requests run on `:default` unless wrapped:
+Requests use `:default` unless wrapped in `Guesty.with_priority`. To reserve a separate slot for
+user-triggered calls, add `:high` to the boot configuration before using it:
 
 ```ruby
+Guesty.configure do |config|
+  config.credentials[:high] = [
+    { client_id: ENV.fetch('GUESTY_HIGH_CLIENT_ID'), secret: ENV.fetch('GUESTY_HIGH_CLIENT_SECRET') }
+  ]
+end
+
 Guesty.with_priority(:high) do
-  Guesty::Reservations::Approve.new.call(reservation_id:)
+  Guesty::Reservations::Show.new.call(reservation_id: ENV.fetch('GUESTY_RESERVATION_ID'))
 end
 ```
 
-A lane with several credentials gets one slot per credential. Each slot has its own token and rate limit windows, and
-`slot_picker` chooses the slot for each request.
+One credential uses the lane name as its store key (`"default"`). Several credentials use indexed keys
+(`"default_0"`, `"default_1"`, …). Each has its own token and rate limits. The default `slot_picker` always
+chooses the first slot; supply a picker to distribute requests. Slot keys depend on order, not client ID.
 
 ## Usage
 
 Operations live under `Guesty::<Resource>::<Action>`. Build a fresh instance for every call:
 
 ```ruby
-result = Guesty::Reservations::Show.new.call(reservation_id: '67ebc9c7c5904c0010502f89')
+result = Guesty::Reservations::Show.new.call(reservation_id: ENV.fetch('GUESTY_RESERVATION_ID'))
 
 if result.success?
-  result.value!   # => { _id: '67ebc9c7c5904c0010502f89', status: 'confirmed', stay: [...], ... }
+  result.value!   # => { _id: ..., status: 'confirmed', bookerId: ..., stay: [...], ... }
 else
   result.failure  # => a Guesty::Error or a Faraday::Error
 end
 ```
 
-`call` never raises. It returns `Success(value)` or `Failure(error)`. `call!` returns the `Success` and raises the
-error where `call` would return a `Failure`. Response bodies come back as hashes with symbol keys.
+`call` returns `Success(value)` or `Failure(error)`. `call!` raises the underlying error on failure but still
+returns a `Success` on success. Use `call!.value!` to get the value directly.
+
+If you have a confirmation code instead of an ID, search first:
+
+```ruby
+page = Guesty::Reservations::Search.new.call!(
+  attributes: { confirmation_code: ENV.fetch('GUESTY_CONFIRMATION_CODE') }
+).value!
+reservation_ids = page.fetch(:results).map { |row| row.fetch(:reservationId) }
+```
+
+Search rows use `:reservationId`, while `Show` returns `:_id`. A v3 reservation does not embed the guest
+profile or payout. Use `Guests::Profiles::Show` with `guest_id:` from `:bookerId` and `Payments::Index` with
+`reservation_id:` for those details.
 
 The gem covers reservations (search, create, update, approve, decline, cancel, payments, custom fields, reviews),
 conversations and messages, guest profiles, listings and calendars, guest folio items, review responses, webhooks and
-saved views. [CHANGELOG.md](CHANGELOG.md) lists every operation.
+saved views. See the [changelog](CHANGELOG.md) for release history.
 
 ### Errors
 
@@ -118,35 +131,50 @@ saved views. [CHANGELOG.md](CHANGELOG.md) lists every operation.
 | `Guesty::ThrottledError` | The rate limiter refused the request. Nothing was sent. |
 | `Guesty::Error` | The parent of the three above, also raised for refusals inside an operation. |
 
-`error.fatal` is true for a refusal that no retry can fix.
+Some operations set `error.fatal` explicitly, for example when `Reservations::Show` cannot find a reservation.
+For API refusals, use `Guesty::ApiError#permanent_rejection?` rather than relying on `fatal`.
 
 ### Retries
 
-The client retries a 429 and network failures with backoff on every method but POST. Reads also retry the known Guesty
-errors that a second attempt fixes; operations that must not write twice send once. After a failed write, these
-helpers tell you what happened:
+The HTTP middleware retries 429, timeouts and connection failures on idempotent methods and PATCH, not POST.
+Separately, `Guesty.do_request` retries recognized Guesty glitches up to three times by default. Non-idempotent
+operations such as reservation creation pass `retries: 0` to disable those retries. Classify a failure before retrying:
 
 ```ruby
-Guesty.unapplied?(error)        # the write certainly did not take, so a retry is safe
+Guesty.unapplied?(error)        # this attempt did not land; this includes permanent refusals
 Guesty.delivery_unknown?(error) # it may have taken, so read back before retrying
 Guesty.retryable_read?(error)   # a read failed for a reason a retry can fix
 ```
 
+A local throttle blocks only that attempt. Check for earlier attempts or completed steps before undoing
+a claim or sending a write again.
+
 ### Webhooks
 
-Guesty sends webhooks through Svix. Verify each delivery against the raw body and its headers before trusting it:
+Guesty sends webhooks through Svix. At boot, add the account's signing secret to the existing credentials:
 
 ```ruby
-Guesty::Webhooks::Signatures::Verify.new.call(payload: request.raw_post, headers: request.headers)
-# => Success(true), or a Failure when no signature matches or the timestamp is more than 5 minutes off
+Guesty.configure do |config|
+  config.credentials[:webhook_key] = ENV.fetch('GUESTY_WEBHOOK_KEY')
+end
 ```
 
-`Guesty::Webhooks::Sync.new.call(urls:, events:)` subscribes each url to the events. It creates missing webhooks,
-updates drifted ones and returns the urls grouped by `:created`, `:updated` and `:unchanged`.
+Pass the **unmodified** body and headers (`svix-id`, `svix-timestamp`, `svix-signature`) to the verifier
+before processing the event. For example, in a Rails controller action:
+
+```ruby
+verification = Guesty::Webhooks::Signatures::Verify.new.call(payload: request.raw_post, headers: request.headers)
+return head(:unauthorized) if verification.failure?
+```
+
+A missing key, missing headers, a timestamp more than five minutes off or a signature mismatch fails verification.
+Verification runs locally. `Guesty::Webhooks::Sync.new.call(urls:, events:)` **changes subscriptions** on the
+account: it creates missing webhooks, updates changed event sets and groups URLs by `:created`, `:updated` and
+`:unchanged`.
 
 ## Type signatures
 
-The gem ships RBS for its public API in `sig/guesty.rbs`. `rbs collection install` picks it up from your
+The gem ships RBS for its public API in [sig/guesty.rbs](sig/guesty.rbs). `rbs collection install` picks it up from your
 `Gemfile.lock`, so Steep sees it with no extra setup.
 
 ## Development
@@ -158,9 +186,10 @@ bundle exec rspec       # specs only
 bundle exec rubocop -A  # autocorrect; review every change
 ```
 
-The specs run offline against recorded VCR cassettes in `spec/fixtures/cassettes`. Recording a new cassette needs
-live credentials for a Guesty account. Scrub tokens, guest names and contact details from the cassette before you
-commit it.
+From the gem checkout, `bundle exec rspec spec/guesty/access_tokens/upsert_spec.rb` exercises token minting
+and fallback offline with VCR and WebMock. The [spec setup](spec/spec_helper.rb) seeds fake credentials
+and tokens. Recording a new cassette needs authorization and live credentials. Scrub credentials, tokens,
+guest names and contact details before committing.
 
 ## Releasing
 

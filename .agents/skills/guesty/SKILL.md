@@ -10,8 +10,9 @@ app maps the results onto its own models.
 
 ## Calls and tokens
 
-- Credentials come in priority lanes, one or more client ids each. A user-triggered write runs inside
-  `Guesty.with_priority(:high)` (its own token slots and rate limits); the default lane serves bulk reads.
+- The host configures one or more client IDs per priority lane. Requests use `:default` unless the host wraps
+  them in `Guesty.with_priority(:high)`. Configure `:high` before using it for user-triggered writes. Keep
+  all lanes on the same account: a failed token mint can borrow a valid token from another lane.
 - Faraday retries 429 and transport failures on idempotent methods and PATCH, not POST. Separately,
   `Guesty.do_request` retries known `ApiError#guesty_glitch?` responses even on POST. Pass `retries: 0` on a
   non-idempotent POST to disable those repeats; this option does not change Faraday's retry policy.
@@ -22,16 +23,14 @@ app maps the results onto its own models.
   rejected write becomes a webhook storm. The host stops retrying on `ApiError#permanent_rejection?`.
 - Guesty mints 5 access tokens per client id per UTC day and answers 429 to everything after, until 00:00 UTC
   (`ratelimit-remaining`, `ratelimit-reset`). A 502 from `oauth2/token` still counts, so a mint is never retried on
-  one. A made-up client id costs nothing: 400 means the endpoint works, 502 means it is down.
+  one.
   `AccessTokens::Upsert` mints at most once per slot every 10 minutes (`ThrottledError` in between), starting 30
   minutes before expiry; while a slot's mint fails it runs on its stored token or on another slot's valid one, never
   saved under the failing slot.
-- Real credentials reach real bookings and threads. Get approval before live calls or recording. Probes are GETs. To
-  probe without touching the token store, send the form `Upsert` sends to `Upsert::OAUTH_ENDPOINT` through
-  `Guesty.connection(url:, skip_auth: true)` with `token_slots(:default).first`, keep the token in memory, and send
-  GETs on `Guesty.connection(skip_auth: true)` with your own `Authorization` header.
-- For an undocumented response shape, check existing cassettes first. If needed, use an approved GET to check
-  the read response; it does not establish a write's response or effects.
+- Check operation specs and cassettes before probing. Get approval before live reads, token requests, writes or
+  recording: even a GET can trigger a mint. For an approved probe, reuse a valid token and limit the GET to the
+  relevant resource. A read does not establish a write's response or effects. Keep credentials, tokens and guest
+  data out of output and recordings.
 - API docs read as Markdown at `<doc url>.md`; the index is `https://open-api-docs.guesty.com/llms.txt`. Help
   centre articles answer 403 as HTML; read `https://help.guesty.com/api/v2/help_center/en-gb/articles/<id>.json`.
 - Webhooks are Svix-signed: `Webhooks::Signatures::Verify` checks a delivery against the account's signing secret
