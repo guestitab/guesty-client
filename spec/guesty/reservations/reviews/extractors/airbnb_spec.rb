@@ -29,12 +29,28 @@ RSpec.describe Guesty::Reservations::Reviews::Extractors::Airbnb do
       other_tags: %w[location_other]
     }
 
+    context 'with a five-star overall rating, lower categories and no tags' do
+      let(:raw_review) { { overall_rating: 5, category_ratings: [{ category: 'accuracy', rating: 3 }] } }
+
+      it 'keeps the original score even without a comment' do
+        expect(result.value!).to include(scores: { rating: 5.0, accuracy: 3.0 }, text: { public: nil })
+      end
+    end
+
+    context 'with public text only' do
+      let(:raw_review) { { public_review: 'A lovely stay' } }
+
+      it 'distinguishes an absent overall rating from a zero' do
+        expect(result.value!).to include(scores: { rating: nil }, text: { public: 'A lovely stay' })
+      end
+    end
+
     context 'without category ratings' do
       let(:raw_review) { { public_review: 'A lovely stay', overall_rating: 4 } }
 
       it_behaves_like 'successful call', value: {
         text: { public: 'A lovely stay' },
-        scores: nil,
+        scores: { rating: 4.0 },
         positive_tags: [],
         negative_tags: [],
         other_tags: []

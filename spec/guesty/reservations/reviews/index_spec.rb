@@ -68,6 +68,27 @@ RSpec.describe Guesty::Reservations::Reviews::Index do
       ]
     end
 
+    context 'with a missing raw review in a full page' do
+      let(:args) { super().merge(take: 2) }
+
+      before do
+        stub_request(:get, %r{/reviews\?}).to_return(
+          headers: { 'Content-Type' => 'application/json' },
+          body: { data: [
+            { _id: 'unavailable', reservationId: 'first', rawReview: nil },
+            { _id: 'rated', channelId: 'airbnb', rawReview: { overall_rating: 2 } }
+          ] }.to_json
+        )
+      end
+
+      it 'preserves the page boundary and identifies the failed import separately' do
+        expect(result.value!).to match([
+          include(guesty_review_id: 'unavailable', guesty_reservation_id: 'first'),
+          include(guesty_review_id: 'rated', scores: { rating: 2.0 })
+        ])
+      end
+    end
+
     context 'with a review from an unsupported channel', vcr: { cassette_name: 'reservations/reviews/index/unsupported' } do
       let(:message) { 'Unsupported channel: unsupported' }
 
