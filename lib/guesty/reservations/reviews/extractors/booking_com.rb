@@ -16,17 +16,20 @@ module Guesty
           end
 
           def extract_scores(raw_review)
-            scores = {} #: ::Hash[::Symbol, untyped]
-            category_ratings = raw_review[:scoring]
-            return unless category_ratings.is_a?(Hash)
+            scoring = raw_review[:scoring] || {}
+            scores = { rating: stars(scoring[:review_score]) }
 
-            category_ratings.each do |category, rating|
-              scores[category.to_sym] = (rating.to_f / 2).round(2) # Booking.com gives 1-10, we want 0-5
+            scoring.slice(:facilities, :comfort, :staff, :value, :clean, :location).each do |category, value|
+              score = stars(value)
+              scores[category == :clean ? :cleanliness : category] = score if score
             end
 
-            scores[:rating] = scores[:review_score]
-            scores[:cleanliness] = scores[:clean]
-            scores.except(:clean, :review_score).compact
+            scores
+          end
+
+          def stars(value)
+            score = Float(value, exception: false)
+            (score / 2).round(2) if score
           end
         end
       end
