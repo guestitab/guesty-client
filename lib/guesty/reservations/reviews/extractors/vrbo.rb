@@ -15,19 +15,22 @@ module Guesty
           end
 
           def extract_scores(raw_review)
-            scores = { rating: raw_review[:starRatingOverall].to_f }
+            scores = { rating: Float(raw_review[:starRatingOverall], exception: false) }
 
             raw_ratings = raw_review[:starRatings]
-            return unless raw_ratings.is_a?(Array)
+            return scores unless raw_ratings.is_a?(Array)
 
             raw_ratings.each do |rating|
               next unless rating.is_a?(Hash)
 
-              category_key = normalize_category(rating[:category].downcase.to_sym)
-              scores[category_key] ||= rating[:value].to_f
+              category_key = normalize_category(rating[:category].to_s.downcase.to_sym)
+              next unless %i[rating checkin location communication cleanliness accuracy value].include?(category_key)
+
+              score = Float(rating[:value], exception: false)
+              scores[category_key] ||= score if score
             end
 
-            scores.compact
+            scores
           end
 
           def normalize_category(category)

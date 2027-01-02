@@ -11,8 +11,8 @@ The [README](README.md) is the public guide and holds the release steps.
   handling (`with_priority`, `current_slot`, `pick_slot`), response and error classification (`successful_response?`,
   `retryable_read?`, `unapplied?`, `delivery_unknown?`). `lib/guesty/rate_limiter_middleware.rb` is Faraday
   middleware; the throttling policy lives in the injected `Guesty.config.rate_limiter` (`Guesty::MemoryRateLimiter`
-  by default). `lib/guesty/operation.rb` is the monadic base (`#call` returns a Result, `#call!` raises on
-  failure and `#call!.value!` extracts the success value).
+  by default). In `lib/guesty/operation.rb`, `#call` returns a Result; `#call!` raises the failure or returns the
+  `Success`. Use `#call!(...).value!` to unwrap it.
 - One operation per file in `lib/guesty/<resource>/<action>.rb`, namespaced `Guesty::<Resource>::<Action>`. The
   public API is declared in `sig/guesty.rbs`.
 
@@ -33,21 +33,23 @@ The [README](README.md) is the public guide and holds the release steps.
 
 - Operations: `Guesty::<Resource>::<Action>`, `include Guesty::Operation`, `def call(...)`, return
   `Dry::Monads::Result`, invoke with a fresh instance (`Op.new.call(...)` / `Op.new.call!(...)`).
-- Validate arguments up front with `argument!` (e.g. `argument! reservation_id: :required`) before any network
-  call.
+- Validate arguments before any network call (e.g. `argument! reservation_id: :required if reservation_id.blank?`).
 - Send each request with the private `request(method, path, params, **options)`: it returns the parsed body and
   raises a rejection's `ApiError`, which `#call` returns as the `Failure`. Wrap the value in `Success(...)`.
 - Keep all HTTP and response normalization in `Guesty`'s module functions and the operations; never leak wire
   decisions past the operation boundary.
 - No `Rails`, no app constants: the gem stays framework-free (host injects config). ActiveSupport core extensions
   are fine.
-- Guesty behaviour notes live in the `guesty` skill; load it before changing endpoints, webhooks or token handling.
+- Load the `guesty` skill before changing endpoints, retries, webhooks or token handling, making live calls or
+  recording cassettes.
 
 ## Testing
 
 - Stack: RSpec + VCR + WebMock. Specs run offline against recorded cassettes in `spec/fixtures/cassettes`.
-- [spec_helper](spec/spec_helper.rb) seeds each slot with a valid fake token before every example. For login
-  failure cases, use an empty store so another slot cannot silently supply a fallback token.
+- [spec_helper](spec/spec_helper.rb) seeds fake credentials and unexpired test tokens for the default lane.
+  For login failures, use an empty store so another slot cannot supply a fallback token.
+  `[GUESTY_DEFAULT_0_CLIENT_ID]` and similar strings are cassette placeholders. The VCR filters only match
+  test client IDs and secrets; scrub live credentials, tokens, guest names and contact details before committing.
 - Mirror the source tree: `spec/guesty/<resource>/<action>_spec.rb`.
 
 ## Commits and pull requests

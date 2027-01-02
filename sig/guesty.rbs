@@ -41,8 +41,8 @@ module Guesty
   class ArgumentError < Error
   end
 
-  # Raised by the rate limiter middleware when the injected limiter refuses the
-  # request: the call never left the process, so no write landed upstream.
+  # The limiter blocked this request attempt or token mint locally.
+  # Earlier attempts or steps of the operation may already have reached Guesty.
   class ThrottledError < Error
     attr_reader key: ::Symbol
     attr_reader threshold: ::Integer

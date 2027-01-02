@@ -29,7 +29,7 @@ module Guesty
           { results: posts, cursor_after: data.dig(:cursor, :after).presence, oldest_created_at: oldest_created_at(raw_posts) }
         end
 
-        # Taken before the filter, so a page of skipped posts still tells how far back it reached.
+        # Use the unfiltered page so even a page of skipped posts shows how far back it reached.
         # @rbs (::Array[untyped] raw_posts) -> ::Time?
         def oldest_created_at(raw_posts)
           raw_posts.filter_map { |post| Time.iso8601(post[:createdAt]) if post[:createdAt].present? }.min

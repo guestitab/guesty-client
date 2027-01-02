@@ -141,10 +141,13 @@ Separately, `Guesty.do_request` retries recognized Guesty glitches up to three t
 operations such as reservation creation pass `retries: 0` to disable those retries. Classify a failure before retrying:
 
 ```ruby
-Guesty.unapplied?(error)        # the write did not land; this includes permanent refusals
+Guesty.unapplied?(error)        # this attempt did not land; this includes permanent refusals
 Guesty.delivery_unknown?(error) # it may have taken, so read back before retrying
 Guesty.retryable_read?(error)   # a read failed for a reason a retry can fix
 ```
+
+A local throttle blocks only that attempt. Check for earlier attempts or completed steps before undoing
+a claim or sending a write again.
 
 ### Webhooks
 

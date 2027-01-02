@@ -21,8 +21,7 @@ Style/Documentation:
 Layout/LeadingCommentSpace:
   Enabled: false
 
-# The Faraday builder DSL in Guesty.connection/do_request is inherently branchy,
-# and argument guards are one condition per line (they replace core's dry schemas).
+# Allow for the Faraday builder in Guesty.connection and one guard per argument.
 Metrics/AbcSize:
   Max: 25
 
@@ -32,7 +31,6 @@ Metrics/CyclomaticComplexity:
 Metrics/PerceivedComplexity:
   Max: 12
 
-# Ported core specs keep their structure and idioms.
 Style/Lambda:
   Enabled: false
 

@@ -12,19 +12,19 @@ module Guesty
           reviews = request(:get, 'reviews', { startDate: since.utc.iso8601, skip:, limit: take })[:data]
           return Success([]) unless reviews.is_a?(Array)
 
-          Success(reviews.filter_map { |review| parse(review) })
+          Success(reviews.map { |review| parse(review) })
         end
 
         private
 
-        # @rbs (::Hash[::Symbol, untyped] review) -> ::Hash[::Symbol, untyped]?
+        # @rbs (::Hash[::Symbol, untyped] review) -> ::Hash[::Symbol, untyped]
         def parse(review)
-          return unless review[:rawReview].is_a?(Hash)
+          metadata = { created_at: review[:createdAt], guesty_review_id: review[:_id], guesty_reservation_id: review[:reservationId] }
+          raw = review[:rawReview]
+          # Keep the provider page length: a missing payload must not hide subsequent pages.
+          return metadata unless raw.is_a?(Hash) && raw.any?
 
-          result = extractor_for(review[:channelId]).new.call(raw_review: review[:rawReview])
-          return if result.failure?
-
-          result.value!.merge(created_at: review[:createdAt], guesty_review_id: review[:_id], guesty_reservation_id: review[:reservationId])
+          extractor_for(review[:channelId]).new.call!(raw_review: raw).value!.merge(metadata)
         end
 
         # @rbs (::String? channel_id) -> untyped

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.2.7] - 2027-01-02
+
+### Fixed
+
+- Preserve overall Airbnb, Booking.com and Vrbo review ratings even when category scores are missing. Keep unrated reviews distinct from zero-star reviews.
+- `Guesty::Reservations::Reviews::Index` keeps the review ID, reservation ID and timestamp for entries without review content so callers can paginate by the number of returned entries.
+- `Guesty::ApiError#permanent_rejection?` returns `false` for known transient Guesty glitches (`guesty_glitch?`) and propagation responses (`reservation_not_ready?`) that arrive with 4xx statuses, so `Guesty.unapplied?` and `Guesty.delivery_unknown?` treat them as unknown/retryable instead of permanent rejections.
+
 ## [0.2.6] - 2026-12-20
 
 ### Fixed
@@ -136,7 +144,8 @@ that integration's provider specs, ported with their recorded VCR cassettes.
   - Webhooks: `Index`, `Create`, `Update`, `Sync`, `Signatures::Verify` for Svix signatures.
   - Views: `Create`, `Update`.
 
-[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.6...staging
+[Unreleased]: https://github.com/guestitab/guesty-client/compare/v0.2.7...staging
+[0.2.7]: https://github.com/guestitab/guesty-client/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/guestitab/guesty-client/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/guestitab/guesty-client/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/guestitab/guesty-client/compare/v0.2.3...v0.2.4
